@@ -428,7 +428,8 @@ spec:
 
 - CMP parses the ReleasePointer to extract the commit SHA.
 - CMP constructs the Release OCI image reference:
-  `<registry>/<repo>/<project>:sha-<commit_sha>`
+  `<registry>/<repo>/<project>:<commit-sha>`
+  (where `<repo>` is the GitHub repository identifier in `<org>/<repo>` format)
 - CMP pulls the **Release OCI image** from ECR.
 - CMP extracts the Kubernetes manifests from the OCI image.
 - CMP returns the extracted manifests to Argo CD.
