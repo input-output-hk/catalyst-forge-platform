@@ -52,6 +52,92 @@ This document specifies the complete versioning system: semantic versioning rule
 
 ---
 
+## When to Use Channels vs Version Pinning
+
+Most environments should use **channel-based selection** to receive automatic updates. Reserve **version pinning** for specific operational scenarios.
+
+### Decision Matrix
+
+| Scenario | Recommended Approach | Rationale |
+|----------|---------------------|-----------|
+| **Normal production operations** | Channel (`stable`) | Receive automatic bug fixes, security patches, and tested improvements |
+| **Development/testing environments** | Channel (`dev`) | Early access to new features; faster feedback cycle |
+| **Staging/pre-production** | Channel (`stable`) | Mirror production behavior; validate stable releases before production sees them |
+| **Critical service during incident** | Version pinning (temporary) | Freeze state during investigation; prevent unexpected changes |
+| **Gradual rollout validation** | Version pinning (temporary) | Test new version with subset of instances before broad rollout |
+| **Emergency rollback needed** | Version pinning | Revert to last-known-good version immediately |
+| **Regression identified in channel** | Version pinning (temporary) | Pin affected environments while fix is prepared |
+| **Long-term version freeze (rare)** | Version pinning + migration plan | Only for legacy systems; requires explicit deprecation timeline |
+
+### Recommended Default: Channels
+
+**Use channels by default** unless you have a specific operational reason to pin. Benefits:
+
+- **Automatic improvements**: Bug fixes and performance enhancements deploy automatically
+- **Security patches**: Critical updates flow through without manual intervention
+- **Reduced operational burden**: No need to track and manually upgrade versions
+- **Gradual rollout**: Platform team controls promotion from `dev` → `stable`
+
+### When to Pin Versions
+
+Version pinning is appropriate for **temporary** operational needs:
+
+1. **Incident response**: Freeze environment state during active investigation
+2. **Validation windows**: Test new stable release with canary instances before broad adoption
+3. **Rollback scenarios**: Revert to previous version while fix is developed
+
+**Important**: Version pins should have:
+- **Defined duration**: "Pin for 48 hours during incident" or "Pin until Q1 2026 migration"
+- **Removal plan**: Document when and how to return to channel-based selection
+- **Approval process**: Platform team should approve long-term pins
+
+### Configuration Examples
+
+**Standard production environment** (channel-based):
+
+```yaml
+# version.yaml
+apiVersion: forge.projectcatalyst.io/v1alpha1
+kind: VersionConfig
+metadata:
+  name: team-alpha-prod
+spec:
+  channel: stable         # Automatic updates from stable channel
+  overrides: {}           # No version pins
+```
+
+**Emergency version pin** (temporary):
+
+```yaml
+# version.yaml (during incident)
+apiVersion: forge.projectcatalyst.io/v1alpha1
+kind: VersionConfig
+metadata:
+  name: team-alpha-prod
+spec:
+  channel: stable
+  overrides:
+    Database: v1.2.0      # Pin Database to v1.2.0 during investigation
+    # TODO: Remove pin after incident resolution (Ticket: PLAT-1234)
+```
+
+**Gradual rollout** (canary testing):
+
+```yaml
+# version.yaml (team-alpha-prod - canary environment)
+apiVersion: forge.projectcatalyst.io/v1alpha1
+kind: VersionConfig
+metadata:
+  name: team-alpha-prod
+spec:
+  channel: stable
+  overrides:
+    App: v2.0.0           # Test v2.0.0 with canary traffic
+    # TODO: Promote to all prod environments after 48hr validation
+```
+
+---
+
 ## Semantic Versioning Strategy
 
 ### Version Number Format
@@ -792,6 +878,30 @@ spec:
   package: <account-id>.dkr.ecr.us-west-2.amazonaws.com/crossplane-functions/database-v1:v1.2.0
   # Package URI uses semantic version
 ```
+
+---
+
+## What's Next
+
+This document covered composition versioning strategy, channels, and version alignment. To continue:
+
+**Applying Versioning in Practice**:
+
+- `07-deployment-integration.md` - How CMP injects version selectors and how channel selection works during deployment
+- `02-environment-configuration.md` - How version.yaml relates to EnvironmentConfig
+
+**Composition Implementation**:
+
+- `06-composition-functions.md` - How to version composition functions and maintain compatibility
+- `04-xrd-design-and-evolution.md` - XRD evolution and breaking vs non-breaking changes
+
+**Understanding Compositions**:
+
+- `01-overview.md` - High-level explanation of Compositions and their role in Crossplane
+
+**Architecture Context**:
+
+- `architecture/06-runtime-view.md` - How composition updates propagate through the system
 
 ---
 

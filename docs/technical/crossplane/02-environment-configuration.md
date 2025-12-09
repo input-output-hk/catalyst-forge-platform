@@ -611,6 +611,31 @@ serviceAccount: {
 
 ---
 
+## What's Next
+
+This document covered the EnvironmentConfig system and precedence chain. To continue learning:
+
+**Related Configuration Topics**:
+
+- `03-composition-versioning.md` - How to control which composition version environments use
+- `07-deployment-integration.md` - How EnvironmentConfig integrates with the deployment pipeline
+
+**Using EnvironmentConfig in Practice**:
+
+- `04-xrd-design-and-evolution.md` - How each XRD uses EnvironmentConfig for field resolution
+- `06-composition-functions.md` - How composition functions load and apply EnvironmentConfig
+
+**Cross-Resource Configuration**:
+
+- `05-reference-resolution.md` - How to reference values from other XRs (complements EnvironmentConfig)
+
+**Broader Context**:
+
+- `01-overview.md` - High-level Crossplane overview and architecture
+- `architecture/06-runtime-view.md` - Scenario 3: Environment creation flow
+
+---
+
 **Document Status**: Draft (v1.0)
 **Last Updated**: 2025-12-08
 **Next Review**: After implementation team review

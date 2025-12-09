@@ -68,6 +68,18 @@ This document focuses on the platform-specific integration points: CMP operation
 
 For broader deployment context, see `architecture/06-runtime-view.md` (Scenario 4: Application Deployment). For Crossplane fundamentals, see `01-overview.md`. For environment configuration, see `02-environment-configuration.md`. For composition versioning, see `03-composition-versioning.md`.
 
+## Prerequisites
+
+This document assumes familiarity with:
+
+- **Crossplane fundamentals** (`01-overview.md`) - XRs, Compositions, and reconciliation
+- **EnvironmentConfig system** (`02-environment-configuration.md`) - How environment-specific values are resolved
+- **Composition versioning** (`03-composition-versioning.md`) - Channel selection and version pinning
+- **Reference resolution** (`05-reference-resolution.md`) - How references are resolved during reconciliation
+- **Composition functions** (`06-composition-functions.md`) - How functions execute during reconciliation
+
+This document ties together all previous documents to show the complete deployment flow from Release OCI image to running application.
+
 ---
 
 ## Custom Management Plugin (CMP)
@@ -333,48 +345,13 @@ Custom composition functions (e.g., `function-app-v1`, `function-database-v1`) a
 2. **Cluster-Wide Defaults** - From cluster-wide EnvironmentConfig `spec.defaults.<XRDKind>`
 3. **Environment Defaults** - From per-environment EnvironmentConfig `spec.defaults.<XRDKind>`
 4. **XR Spec Values** - From XR `spec` (developer intent)
+5. **Operator Overrides** - From per-environment EnvironmentConfig `spec.overrides.<xr-name>` (final precedence for emergency operations)
 
-**Operator Overrides** (final precedence):
+Composition functions implement this precedence chain during reconciliation by merging configuration from all layers, with nested fields merging at the leaf level.
 
-After applying the four-layer chain, per-XR overrides from `spec.overrides.<xr-name>` in the per-environment EnvironmentConfig take final precedence.
+For detailed precedence rules and merge strategies, see `02-environment-configuration.md`. For implementation examples, see `06-composition-functions.md`.
 
-**Precedence Application Algorithm** (implemented in composition functions):
-
-```go
-func applyPrecedence(xr *Resource, env *EnvironmentData, input *FunctionInput) *FinalConfig {
-    config := &FinalConfig{}
-
-    // Layer 1: Composition defaults
-    config = deepMerge(config, input.Spec.Defaults)
-
-    // Layer 2: Cluster-wide defaults
-    if clusterDefaults := env.Cluster.Defaults[xr.Kind]; clusterDefaults != nil {
-        config = deepMerge(config, clusterDefaults)
-    }
-
-    // Layer 3: Environment defaults
-    if envDefaults := env.Environment.Defaults[xr.Kind]; envDefaults != nil {
-        config = deepMerge(config, envDefaults)
-    }
-
-    // Layer 4: XR spec values
-    config = deepMerge(config, xr.Spec)
-
-    // Final: Operator overrides (per-XR)
-    xrName := xr.Metadata.Name
-    if override := env.Environment.Overrides[xrName]; override != nil {
-        config = deepMerge(config, override)
-    }
-
-    return config
-}
-```
-
-**Reference Resolution** (during value resolution):
-
-Functions resolve cross-resource references like `outputs/database/endpoint` to actual values from other XRs. See `05-reference-resolution.md` for reference resolution timing and syntax.
-
-See `02-environment-configuration.md` for precedence chain details and merge strategies.
+**Reference Resolution**: Functions also resolve cross-resource references like `outputs/database/endpoint` during this step (see `05-reference-resolution.md`).
 
 ### Step 4: Resource Patching
 

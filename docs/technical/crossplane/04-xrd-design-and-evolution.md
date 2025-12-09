@@ -28,6 +28,20 @@
 
 ---
 
+## Reading Context
+
+After learning about composition versioning (Document 03), this document presents the **XRD catalog**—the actual abstractions developers use to deploy applications. Each XRD evolves according to the versioning rules established in Document 03, ensuring that improvements can be delivered to applications while maintaining stability for critical services.
+
+**What You'll Learn**:
+- The nine core XRDs available in the platform (App, Database, Network, etc.)
+- When to use each XRD and what problems they solve
+- How XRDs integrate with EnvironmentConfig and reference resolution
+- How XRDs evolve over time (breaking vs non-breaking changes)
+
+**Reading Strategy**: This document is comprehensive (800+ lines). For a quick overview, read the Introduction and scan the XRD Catalog section summaries. For complete field specifications, refer to the `schemas/` directory files as needed.
+
+---
+
 ## Introduction
 
 This document defines the **XRD catalog** exposed by the Catalyst Forge platform and describes the technical contracts, behaviors, and integration patterns for each Composite Resource Definition (XRD). XRDs serve as the platform's Golden Paths—approved abstractions for deploying applications and infrastructure that balance simplicity for common use cases with flexibility for advanced scenarios.
@@ -47,6 +61,51 @@ This document defines the **XRD catalog** exposed by the Catalyst Forge platform
 4. **Reference Resolution**: XRDs publish outputs via `status` fields and connection details via Secrets, enabling other XRs to consume these values declaratively
 
 For the broader Crossplane architecture context, see `01-overview.md`. For detailed versioning and composition evolution rules, see `03-composition-versioning.md`. Complete CRD schemas have been moved to `docs/technical/crossplane/schemas/` so this document can focus on design rationale and behaviors.
+
+## Prerequisites
+
+This document assumes familiarity with:
+
+- **Crossplane fundamentals** (`01-overview.md`) - XRDs, Compositions, and the reconciliation model
+- **EnvironmentConfig system** (`02-environment-configuration.md`) - How XRD fields resolve environment-specific values
+- **Composition versioning** (`03-composition-versioning.md`) - How XRDs evolve over time
+
+If concepts like "precedence chain" or "composition channel" seem unfamiliar, review the documents above first.
+
+---
+
+## Using This Document vs Schema Files
+
+This document and the `schemas/` directory serve different purposes:
+
+**This Document** (`04-xrd-design-and-evolution.md`):
+- **Design rationale**: Why each XRD exists and what problems it solves
+- **Behavioral specifications**: How XRDs integrate with EnvironmentConfig, reference resolution, and provider resources
+- **Usage patterns**: Common configurations and recommended practices
+- **Evolution policy**: How XRDs change over time (breaking vs non-breaking)
+
+**Schema Files** (`schemas/*.md` or `schemas/*.yaml`):
+- **Complete API field specifications**: Every field, type, and validation rule
+- **Field documentation**: Descriptions, constraints, and default values
+- **OpenAPI schemas**: Machine-readable schemas for validation and code generation
+- **Examples**: Minimal and comprehensive XR manifests
+
+**Reading Strategy**:
+
+1. **Start here** (this document) to understand:
+   - What XRDs are available
+   - When to use each XRD
+   - How XRDs work with the platform
+
+2. **Refer to schema files** when:
+   - Writing XR manifests (need exact field names and types)
+   - Validating field constraints
+   - Looking up default values or enum options
+   - Generating code or tooling
+
+**Example Workflow**:
+- "I need a database" → Read Database XRD section in this document (understand purpose, integration patterns)
+- "How do I configure backups?" → Check `schemas/database.md` for `spec.backup` field specification
 
 ---
 
@@ -409,239 +468,77 @@ spec:
 
 ## Integration with EnvironmentConfig
 
-XRD schemas integrate with the EnvironmentConfig system to resolve environment-specific configuration without embedding environment details in XR specs. See `02-environment-configuration.md` for complete implementation details.
+XRD schemas integrate with the EnvironmentConfig system to resolve environment-specific configuration without embedding environment details in XR specs.
 
-### Field Resolution Order
+### Field Resolution Overview
 
-The platform merges configuration values through four layers, with higher layers taking precedence:
+XRD fields are resolved through a **four-layer precedence chain**: (1) Composition defaults → (2) Cluster-wide defaults → (3) Environment defaults → (4) XR spec values, with **operator overrides** taking final precedence for emergency operational changes.
 
-1. **Composition Defaults** (Layer 1): Hardcoded fallback values in composition function code
-2. **Cluster-Wide Defaults** (Layer 2): `EnvironmentConfig` with `type: cluster` label (applies to all environments in the cluster)
-3. **Environment Defaults** (Layer 3): `EnvironmentConfig` with `type: environment` label (specific to one environment/namespace)
-4. **XR Spec Values** (Layer 4): Values explicitly specified in the XR instance
+**Key Points**:
+- Each XRD's composition function merges values from all four layers during reconciliation
+- Nested fields merge at the leaf level (e.g., `resources.requests.cpu` and `resources.limits.memory` merge independently)
+- Platform operators can use `EnvironmentConfig.spec.overrides.<xr-name>` to override specific XR instance values without modifying application releases
 
-**Operator Overrides**: Platform operators can use `EnvironmentConfig.spec.overrides.<xr-name>.<field>` to override Layer 4 (XR spec values), enabling emergency operational changes without modifying application releases.
+**Example**: An App XR's `replicas` field might resolve as:
+- Composition default: `1` (Layer 1)
+- Cluster-wide default: `2` (Layer 2)
+- Environment default: `3` (Layer 3)
+- XR spec: `5` (Layer 4) ← **wins** unless operator override exists
+- Operator override: `10` (emergency scaling) ← **final value** if set
 
-**Resolution Example**:
-
-```yaml
-# Layer 1: Composition defaults (in function code)
-replicas: 1
-resources.requests.cpu: "50m"
-resources.requests.memory: "64Mi"
-
-# Layer 2: Cluster-wide EnvironmentConfig
-defaults:
-  App:
-    resources:
-      requests:
-        cpu: "100m"
-        memory: "128Mi"
-
-# Layer 3: Environment EnvironmentConfig (team-alpha-prod)
-defaults:
-  App:
-    replicas: 2
-    resources:
-      limits:
-        cpu: "500m"
-        memory: "512Mi"
-
-# Layer 4: XR spec
-kind: App
-metadata:
-  name: api-deployment
-spec:
-  replicas: 5
-  resources:
-    requests:
-      cpu: "200m"
-
-# Final resolved configuration:
-replicas: 5                           # Layer 4 (XR spec)
-resources:
-  requests:
-    cpu: "200m"                       # Layer 4 (XR spec)
-    memory: "128Mi"                   # Layer 2 (cluster-wide)
-  limits:
-    cpu: "500m"                       # Layer 3 (environment)
-    memory: "512Mi"                   # Layer 3 (environment)
-```
-
-**Platform Behavior**:
-- Composition functions execute the merge logic during reconciliation
-- Nested fields (e.g., `resources.requests.cpu`) are merged at the leaf level, not the object level
-- XR status reflects the final resolved values after merging all layers
-
-### Override Capabilities
-
-Platform operators can override XR spec values using `EnvironmentConfig.spec.overrides` to handle emergency situations without redeploying applications:
-
-```yaml
-apiVersion: apiextensions.crossplane.io/v1beta1
-kind: EnvironmentConfig
-metadata:
-  name: team-alpha-prod
-  labels:
-    forge.projectcatalyst.io/type: environment
-    forge.projectcatalyst.io/environment: team-alpha-prod
-spec:
-  overrides:
-    api-deployment:           # Specific XR instance name
-      replicas: 10            # Override XR spec value (e.g., emergency scaling)
-      resources:
-        limits:
-          memory: "2Gi"       # Override memory limit
-```
-
-**Override Behavior**:
-- Overrides apply at Layer 3, taking precedence over Layer 4 (XR spec values)
-- Changes to overrides trigger reconciliation without modifying the XR spec
-- Overrides are intended for temporary operational adjustments; permanent changes should be made to XR specs or environment defaults
-- Removing an override field reverts to the XR spec value (Layer 4)
+For complete precedence rules, merge strategies, and detailed examples, see `02-environment-configuration.md`.
 
 ---
 
 ## Reference Resolution Integration
 
-XRDs publish outputs and connection details that other XRs can reference, enabling declarative cross-resource dependencies. This section describes the platform's reference resolution patterns. For complete implementation details, see `05-reference-resolution.md` (if available) or the composition function documentation.
+XRDs publish outputs and connection details that other XRs can reference, enabling declarative cross-resource dependencies.
 
-### Output Publishing Patterns
+### What Each XRD Publishes
 
-**How XRDs Publish Outputs**:
+Each XRD publishes specific outputs in its `status` fields and connection details via Crossplane-managed Secrets:
 
-Composition functions write values to `status` fields during reconciliation. These values become available for other XRs to reference:
+| XRD | Status Outputs (Public) | Connection Details (Secrets) |
+|-----|------------------------|------------------------------|
+| **App** | `serviceUrl`, `phase` | N/A (apps consume, don't publish secrets) |
+| **StatefulApp** | `serviceUrl`, `phase` | N/A |
+| **Database** | `endpoint`, `port`, `databaseName`, `phase` | `username`, `password`, `endpoint` |
+| **Network** | `vpcId`, `subnetIds`, `securityGroupId` | N/A |
+| **Secret** | `secretNames`, `phase` | Synchronized secrets from external store |
+| **Config** | `configMapNames`, `phase` | N/A |
+| **Storage** | `bucketName` or `pvcName`, `phase` | Access credentials (S3) or N/A (PVC) |
+
+### Reference Syntax
+
+The platform supports four reference types for wiring dependencies:
+
+1. **Output References**: `outputs/<xr-name>/<key>` - Public values from XR status (e.g., database endpoints, service URLs)
+2. **Connection References**: `connections/<xr-name>/<key>` - Sensitive values from connection secrets (e.g., passwords, credentials)
+3. **Secret References**: `secrets/<xr-name>/<secret-name>/<key>` - Secrets synchronized from external stores
+4. **Config References**: `configs/<xr-name>/<config-name>/<key>` - ConfigMap values
+
+**Example Usage**:
 
 ```yaml
-# Example: Database XR publishes endpoint and port in status
-apiVersion: forge.projectcatalyst.io/v1alpha1
-kind: Database
-metadata:
-  name: orders-db
-status:
-  endpoint: "orders-db.abc123.us-west-2.rds.amazonaws.com"
-  port: 5432
-  databaseName: "ordersdb"
-  phase: "Available"
-```
-
-**How Other XRs Reference Outputs**:
-
-Applications reference status values using the `outputs/<xr-name>/<field>` syntax in appropriate fields (exact syntax depends on composition function implementation):
-
-```yaml
-# Example: App XR references Database outputs
+# App XR references Database outputs and connections
 kind: App
 metadata:
   name: api-deployment
 spec:
   env:
   - name: DB_HOST
-    value: "outputs/orders-db/endpoint"  # Resolved to "orders-db.abc123..."
-  - name: DB_PORT
-    value: "outputs/orders-db/port"      # Resolved to "5432"
-```
-
-**Platform Behavior**:
-- Composition functions resolve `outputs/...` references during reconciliation by querying the referenced XR's status
-- If the referenced XR does not exist or is not ready, reconciliation is requeued (typically 30-60 second delay)
-- Status values are eventually consistent; changes to the referenced XR's status trigger reconciliation of dependent XRs
-
-### Connection Details Patterns
-
-**How XRDs Publish Connection Details**:
-
-XRDs that manage sensitive values (e.g., Database credentials) publish them as connection details. Crossplane automatically creates a Secret named `<xr-name>-connection`:
-
-```yaml
-# Composition function publishes connection details
-# (This is composition function code, not user-visible YAML)
-connectionDetails:
-- key: username
-  value: "admin"
-- key: password
-  valueFrom:
-    secretKeyRef:
-      name: orders-db-master-password
-      key: password
-- key: endpoint
-  value: "orders-db.abc123.us-west-2.rds.amazonaws.com"
-
-# Crossplane creates Secret: orders-db-connection
-# with keys: username, password, endpoint
-```
-
-**How Applications Reference Connection Details**:
-
-Applications reference connection details via standard Kubernetes `secretKeyRef`:
-
-```yaml
-kind: App
-metadata:
-  name: api-deployment
-spec:
-  env:
-  - name: DB_USERNAME
-    valueFrom:
-      secretKeyRef:
-        name: orders-db-connection  # Crossplane-created Secret
-        key: username
+    value: "outputs/orders-db/endpoint"      # Public endpoint
   - name: DB_PASSWORD
-    valueFrom:
-      secretKeyRef:
-        name: orders-db-connection
-        key: password
+    value: "connections/orders-db/password"  # Sensitive credential
 ```
 
-**Platform Behavior**:
-- Connection Secrets are created in the same namespace as the XR
-- Updates to connection details trigger Secret updates, but do not automatically restart pods
-- Deleting an XR deletes its connection Secret (via owner references)
+**Key Behaviors**:
+- References are resolved during composition function reconciliation
+- Missing dependencies cause reconciliation to requeue (~30-60 seconds)
+- All references are namespace-scoped (XRs can only reference resources in the same namespace)
+- Circular dependencies are not detected automatically; applications must design dependency graphs carefully
 
-### Cross-XR Dependencies
-
-**Declaring Dependencies**:
-
-XRs implicitly declare dependencies by referencing outputs or connection details of other XRs:
-
-```yaml
-# App depends on Database and Secret
-kind: App
-metadata:
-  name: api-deployment
-spec:
-  env:
-  - name: DATABASE_URL
-    value: "outputs/orders-db/endpoint"  # Depends on orders-db XR
-  - name: API_KEY
-    valueFrom:
-      secretKeyRef:
-        name: api-credentials  # Depends on Secret XR
-        key: apiKey
-```
-
-**Reconciliation Ordering**:
-
-Composition functions handle missing dependencies by requeueing:
-
-```go
-// Pseudocode: Composition function dependency handling
-dbEndpoint, err := resolveOutput(ctx, namespace, "orders-db", "endpoint")
-if err != nil {
-    // Database not ready yet - requeue reconciliation
-    return reconcile.Result{RequeueAfter: 30 * time.Second}, nil
-}
-// Proceed with reconciliation using dbEndpoint
-```
-
-**Platform Behavior**:
-- Crossplane automatically requeues XR reconciliation when dependencies become available (via watch mechanisms)
-- Dependent XRs remain in a "pending dependencies" state until all references can be resolved
-- Deleting a referenced XR causes dependent XRs to enter an error state (broken reference)
-
-**Circular Dependency Prevention**:
-
-The platform does not automatically detect circular dependencies. If circular references are created (e.g., A depends on B, B depends on A), both XRs will fail to reconcile, and status conditions will indicate unresolved references. Application teams are responsible for avoiding circular dependencies in their resource graphs.
+For complete reference resolution specifications, syntax details, error handling, and security model, see `05-reference-resolution.md`.
 
 ---
 
@@ -818,6 +715,28 @@ When a breaking change is required:
 - Platform operators provide support during migration windows
 
 For complete details on composition versioning, channel management, and the full taxonomy of breaking vs non-breaking changes, see `03-composition-versioning.md`.
+
+---
+
+## What's Next
+
+This document provided the complete XRD catalog and design patterns. To apply this knowledge:
+
+**Using XRDs in Practice**:
+
+- `05-reference-resolution.md` - How to wire dependencies between XRs (outputs, connections, secrets, configs)
+- `02-environment-configuration.md` - How XRD fields resolve values from EnvironmentConfig
+- `schemas/` directory - Detailed API specifications for each XRD
+
+**XRD Implementation Details**:
+
+- `06-composition-functions.md` - How composition functions generate resources for each XRD
+- `03-composition-versioning.md` - How XRDs evolve over time
+
+**Deployment Context**:
+
+- `07-deployment-integration.md` - How XRs flow from Release OCI images to running applications
+- `01-overview.md` - High-level Crossplane architecture and XRD role
 
 ---
 

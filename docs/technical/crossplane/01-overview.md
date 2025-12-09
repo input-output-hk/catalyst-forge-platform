@@ -42,7 +42,32 @@ Unlike traditional Infrastructure as Code tools that operate outside the Kuberne
 
 **Crossplane's Primary Role**: While Crossplane *can* provision cloud resources (and does so when applications require managed services like databases), its primary value in Catalyst Forge is as the **application deployment abstraction layer**. It transforms high-level developer intent ("I need a web service with persistent storage") into the complete set of Kubernetes-native resources required to run that application safely in production.
 
-This document provides a high-level overview of how Crossplane functions within Catalyst Forge. For detailed implementation specifications, see the other documents in this series:
+This document provides a high-level overview of how Crossplane functions within Catalyst Forge.
+
+### Recommended Reading Paths
+
+Choose a reading path based on your role and goals:
+
+**Quick Overview** (30 minutes):
+- Read this document (01) only
+
+**Application Developer** (2-3 hours):
+- `01-overview.md` - Understand Crossplane's role
+- `04-xrd-design-and-evolution.md` - Learn available XRDs (App, Database, Network, etc.)
+- `05-reference-resolution.md` - How to wire dependencies between resources
+- `02-environment-configuration.md` - How environment-specific values work (basics)
+
+**Platform Operator** (4-6 hours):
+- `01-overview.md` - Understand Crossplane's role
+- `02-environment-configuration.md` - How to configure environments
+- `07-deployment-integration.md` - Deployment flow and troubleshooting
+- `03-composition-versioning.md` - How to manage composition versions
+- `06-composition-functions.md` - How composition functions work
+
+**Platform Engineer / Implementer** (Full day):
+- Read all documents 01-07 in sequence
+
+For detailed implementation specifications, see the other documents in this series:
 
 - `02-environment-configuration.md` - Environment-specific configuration system
 - `03-composition-versioning.md` - Composition lifecycle and versioning
@@ -566,6 +591,33 @@ The merge strategy for resolving configuration values from multiple sources: (1)
 
 **Reference Resolution**:
 The mechanism for referencing values from other XRs. Four types: `outputs/` (public values), `connections/` (connection secrets), `secrets/` (secret resources), `configs/` (config resources). See `05-reference-resolution.md`.
+
+---
+
+## What's Next
+
+This document provided a high-level overview of Crossplane in Catalyst Forge. To dive deeper into specific areas:
+
+**Core Mechanisms**:
+
+- `02-environment-configuration.md` - How environment-specific configuration works (EnvironmentConfig system, precedence chain)
+- `03-composition-versioning.md` - How compositions evolve over time (channels, version pinning, migration)
+
+**Platform Abstractions**:
+
+- `04-xrd-design-and-evolution.md` - Complete catalog of XRDs available to developers (App, Database, Network, etc.)
+- `05-reference-resolution.md` - How to wire dependencies between resources
+
+**Implementation Details**:
+
+- `06-composition-functions.md` - How composition functions work (for platform engineers)
+- `07-deployment-integration.md` - How everything integrates with the deployment pipeline
+
+**Architecture Context**:
+
+- `architecture/04-solution-strategy.md` - Why Crossplane was chosen
+- `architecture/05-building-block-view.md` - Crossplane's role in the broader platform
+- `architecture/06-runtime-view.md` - Scenario 4: Application Deployment flow
 
 ---
 

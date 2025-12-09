@@ -67,6 +67,16 @@ This document specifies the four reference types, namespace scoping rules, resol
 
 > **Implementation Note**: The reference syntax (`outputs/...`, `connections/...`, `secrets/...`, `configs/...`) and all resolution behavior described in this document are implemented by Catalyst Forge composition functions on top of Crossplane. Crossplane core is unaware of this syntax; it simply reconciles XRs, runs our functions, and persists their status and connection details.
 
+## Prerequisites
+
+This document assumes familiarity with:
+
+- **Crossplane fundamentals** (`01-overview.md`) - XRDs, Compositions, and status fields
+- **XRD catalog** (`04-xrd-design-and-evolution.md`) - What outputs each XRD publishes
+- **EnvironmentConfig system** (`02-environment-configuration.md`) - Complements references for configuration values
+
+References enable **cross-resource dependencies** (App → Database), while EnvironmentConfig provides **environment-specific configuration** (production vs development settings). Both work together in the platform.
+
 ---
 
 ## Reference Types
@@ -1116,6 +1126,30 @@ api-service
 1. Database, Secret, Config XRs reconciled (no dependencies)
 2. API Service reconciled after dependencies ready
 3. Web Frontend reconciled after API Service ready
+
+---
+
+## What's Next
+
+This document covered reference resolution for wiring dependencies between XRs. To continue:
+
+**Related Configuration Topics**:
+
+- `02-environment-configuration.md` - How EnvironmentConfig provides environment-specific values (complements references)
+- `04-xrd-design-and-evolution.md` - What outputs and connection details each XRD publishes
+
+**Implementation Details**:
+
+- `06-composition-functions.md` - How composition functions implement reference resolution
+- `07-deployment-integration.md` - How references are resolved during reconciliation
+
+**Practical Usage**:
+
+- `schemas/` directory - Field specifications showing which fields accept reference syntax
+
+**Broader Context**:
+
+- `01-overview.md` - High-level architecture and dependency patterns
 
 ---
 

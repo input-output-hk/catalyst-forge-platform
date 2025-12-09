@@ -56,6 +56,17 @@ EnvironmentConfig precedence, merge rules, and selector patterns are defined can
 
 This document specifies the function pipeline structure, versioned function objects, package structure, EnvironmentConfig integration, compatibility requirements, and contract stability rules. For broader Crossplane context, see `01-overview.md`. For versioning strategy, see `03-composition-versioning.md`.
 
+## Prerequisites
+
+This document assumes familiarity with:
+
+- **Crossplane fundamentals** (`01-overview.md`) - Compositions, reconciliation, and the role of functions
+- **EnvironmentConfig system** (`02-environment-configuration.md`) - How functions load and merge configuration
+- **Composition versioning** (`03-composition-versioning.md`) - Function versioning aligns with composition versioning
+- **XRD catalog** (`04-xrd-design-and-evolution.md`) - What resources functions need to generate for each XRD
+
+This document is intended for **platform engineers** implementing composition functions. Application developers and platform operators generally don't need this level of detail.
+
 ---
 
 ## Function Pipeline Structure
@@ -869,6 +880,32 @@ type InputSpec struct {
 ```
 
 Compositions must migrate to new schema before upgrading to v2.
+
+---
+
+## What's Next
+
+This document covered composition function implementation and versioning. To continue:
+
+**Related Implementation Topics**:
+
+- `02-environment-configuration.md` - How functions load and apply EnvironmentConfig
+- `05-reference-resolution.md` - How functions implement reference resolution
+- `03-composition-versioning.md` - Complete versioning strategy and compatibility rules
+
+**Applying Function Knowledge**:
+
+- `04-xrd-design-and-evolution.md` - What each XRD's composition function needs to generate
+- `07-deployment-integration.md` - How functions execute during reconciliation
+
+**Development Resources**:
+
+- Crossplane Function SDK documentation
+- Platform Repository CI/CD pipeline for function publishing
+
+**Broader Context**:
+
+- `01-overview.md` - How composition functions fit in the Crossplane model
 
 ---
 
